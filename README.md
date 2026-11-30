@@ -9,10 +9,47 @@ required.
 
 - **GUI** — a native app (Windows, macOS, Linux) with a hidable device sidebar,
   live status, audio meters, and every setting as a control.
+- **Web app** — the same UI running in Chrome over WebUSB, with nothing to
+  install (see [Web app](#web-app-chrome--webusb)).
 - **CLI** — `djimic` for scripting and one-shot `get`/`set`.
 - **Library** — a protocol crate and a device crate you can build on.
 
 The wire protocol is documented in [PROTOCOL.md](PROTOCOL.md).
+
+## Web app (Chrome / WebUSB)
+
+`web/` is a browser version of the GUI: the protocol is ported to JavaScript
+and talks to the receiver directly through
+[WebUSB](https://developer.mozilla.org/docs/Web/API/WebUSB_API), so there's no
+app to install. It has every device setting the desktop GUI has, but not
+side-button remapping (a web page can't send system-wide keyboard shortcuts).
+
+- Needs a desktop Chromium browser (Chrome, Edge, Opera, Brave…) — Firefox and
+  Safari don't implement WebUSB — and a secure context: `https://`, or
+  `http://localhost` during development.
+- Click **Connect** and pick the receiver. Chrome remembers the permission, so
+  next time the receiver reconnects automatically when the page opens;
+  **Forget** revokes it.
+- Same USB requirements as the desktop app: the udev rule on
+  [Linux](#linux-usb-access), WinUSB on interface 6 on
+  [Windows](#windows-usb-access). The page shows these steps if it can't open
+  the receiver.
+- Only one program can hold the control interface at a time, so quit the
+  desktop app/CLI (or close other tabs using the receiver) first. Audio is
+  unaffected.
+
+Run it locally, from `web/`:
+
+```
+npm install
+npm run dev        # http://localhost:5174
+npm test           # protocol tests (ported from crates/protocol)
+npm run build      # static site in web/dist — host it anywhere over https
+```
+
+`.github/workflows/web.yml` tests and builds it on every change and publishes
+it to GitHub Pages on pushes to `main` (enable Pages once under Settings →
+Pages → Source: GitHub Actions).
 
 ## macOS "DJI Mic Control.app is damaged and can't be opened"
 
@@ -79,11 +116,15 @@ crates/device     USB transport (nusb) + multi-device manager, platform helpers
 crates/cli        `djimic` command-line tool
 crates/remap      Side-button → keyboard shortcut remapping (macOS)
 gui               Tauri v2 app (Rust backend in src-tauri, Svelte frontend)
+web               Browser app: JS protocol port + WebUSB transport, Svelte UI
 packaging         Linux udev rule shipped in the .deb/.rpm
 ```
 
 Adding a setting means editing one model definition in `crates/protocol`; both
-the CLI and GUI pick it up automatically. Adding a new microphone means
+the CLI and GUI pick it up automatically. The web app has its own JavaScript
+copy in `web/src/protocol/micMini.js`, which needs the same edit.
+
+Adding a new microphone means
 implementing the `DeviceModel` trait and registering it.
 
 ## Prerequisites
